@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>小红书笔记生成器</title>
+    <link rel="stylesheet" href="style.css">
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@300;400;500;700&display=swap" rel="stylesheet">
+</head>
+<body>
+    <div class="app">
+        <!-- 左侧：编辑区 -->
+        <div class="editor-panel">
+            <div class="panel-header">
+                <h1>📝 小红书笔记生成器</h1>
+                <p class="subtitle">上传图片 · 输入提示词 · 一键生成笔记</p>
+            </div>
+
+            <!-- 图片上传区 -->
+            <div class="section">
+                <label class="section-title">图片上传 <span class="hint">（最多9张，拖拽或点击上传）</span></label>
+                <div class="upload-area" id="uploadArea">
+                    <div class="upload-placeholder" id="uploadPlaceholder">
+                        <div class="upload-icon">📷</div>
+                        <p>点击或拖拽图片到这里</p>
+                        <p class="upload-hint">支持 JPG、PNG、WEBP，最多9张</p>
+                    </div>
+                    <div class="image-grid" id="imageGrid"></div>
+                    <input type="file" id="fileInput" multiple accept="image/*" hidden>
+                </div>
+            </div>
+
+            <!-- 大类切换 -->
+            <div class="section">
+                <label class="section-title">笔记大类</label>
+                <div class="category-tabs">
+                    <button class="category-tab" data-category="home">🏠 家居笔记</button>
+                    <button class="category-tab active" data-category="couple">💕 恋爱笔记</button>
+                </div>
+            </div>
+
+            <!-- 笔记类型（家居） -->
+            <div class="section" id="sectionHomeTypes" style="display:none;">
+                <label class="section-title">笔记类型</label>
+                <div class="type-tags">
+                    <button class="type-tag" data-type="home-tour">全屋展示</button>
+                    <button class="type-tag" data-type="before-after">前后对比</button>
+                    <button class="type-tag" data-type="good-things">好物推荐</button>
+                    <button class="type-tag" data-type="experience">经验分享</button>
+                    <button class="type-tag" data-type="unboxing">开箱测评</button>
+                    <button class="type-tag" data-type="moving">乔迁记录</button>
+                </div>
+            </div>
+
+            <!-- 笔记类型（恋爱） -->
+            <div class="section" id="sectionCoupleTypes">
+                <label class="section-title">笔记类型</label>
+                <div class="type-tags">
+                    <button class="type-tag active" data-type="couple-daily">情侣日常</button>
+                    <button class="type-tag" data-type="couple-travel">旅行记录</button>
+                    <button class="type-tag" data-type="couple-engage">订婚/求婚</button>
+                    <button class="type-tag" data-type="couple-wedding">结婚记录</button>
+                    <button class="type-tag" data-type="couple-vlog">日常Vlog</button>
+                </div>
+            </div>
+
+            <!-- 风格标签（家居） -->
+            <div class="section" id="sectionHomeStyle" style="display:none;">
+                <label class="section-title">风格标签</label>
+                <div class="style-tags">
+                    <button class="style-tag" data-style="原木奶油风">原木奶油风</button>
+                    <button class="style-tag" data-style="日式muji风">日式muji风</button>
+                    <button class="style-tag" data-style="法式轻奢">法式轻奢</button>
+                    <button class="style-tag" data-style="现代简约">现代简约</button>
+                    <button class="style-tag" data-style="北欧风">北欧风</button>
+                    <button class="style-tag" data-style="侘寂风">侘寂风</button>
+                </div>
+            </div>
+
+            <!-- 风格标签（恋爱） -->
+            <div class="section" id="sectionCoupleStyle">
+                <label class="section-title">内容风格</label>
+                <div class="style-tags">
+                    <button class="style-tag active" data-style="甜蜜日常">甜蜜日常</button>
+                    <button class="style-tag" data-style="搞笑沙雕">搞笑沙雕</button>
+                    <button class="style-tag" data-style="文艺清新">文艺清新</button>
+                    <button class="style-tag" data-style="真实记录">真实记录</button>
+                </div>
+            </div>
+
+            <!-- 房屋信息（仅家居） -->
+            <div class="section" id="sectionHouseInfo" style="display:none;">
+                <div class="section-title-row">
+                    <label class="section-title">房屋信息</label>
+                    <button class="save-info-btn" id="saveHouseInfoBtn">💾 保存信息</button>
+                </div>
+                <div class="house-info">
+                    <div class="info-row">
+                        <div class="info-item">
+                            <label>面积</label>
+                            <input type="text" id="area" placeholder="如：90平" value="套内90平">
+                        </div>
+                        <div class="info-item">
+                            <label>城市</label>
+                            <input type="text" id="city" placeholder="如：杭州" value="杭州">
+                        </div>
+                    </div>
+                    <div class="info-row">
+                        <div class="info-item">
+                            <label>户型</label>
+                            <input type="text" id="layout" placeholder="如：三室两厅">
+                        </div>
+                        <div class="info-item">
+                            <label>装修花费</label>
+                            <input type="text" id="cost" placeholder="如：25万">
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 恋爱信息（仅恋爱） -->
+            <div class="section" id="sectionCoupleInfo">
+                <div class="section-title-row collapsible" id="toggleCoupleInfo">
+                    <label class="section-title">基本信息 <span class="hint">（可选）</span></label>
+                    <span class="collapse-arrow">▶</span>
+                </div>
+                <div class="house-info" id="coupleInfoBody" style="display:none;">
+                    <div class="info-row">
+                        <div class="info-item">
+                            <label>在一起天数</label>
+                            <input type="text" id="coupleDays" placeholder="如：365天">
+                        </div>
+                        <div class="info-item">
+                            <label>所在城市</label>
+                            <input type="text" id="coupleCity" placeholder="如：上海">
+                        </div>
+                    </div>
+                    <div class="info-row">
+                        <div class="info-item">
+                            <label>称呼</label>
+                            <input type="text" id="coupleNick" placeholder="如：男朋友/女朋友/老公">
+                        </div>
+                        <div class="info-item">
+                            <label>纪念日</label>
+                            <input type="text" id="coupleAnniv" placeholder="如：2024.06.01">
+                        </div>
+                    </div>
+                    <div style="text-align:right;margin-top:8px;">
+                        <button class="save-info-btn" id="saveCoupleInfoBtn">💾 保存信息</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 参考博主 -->
+            <div class="section">
+                <div class="section-title-row collapsible" id="toggleBlogger">
+                    <label class="section-title">参考博主 <span class="hint">（可选，模仿TA的风格生成）</span></label>
+                    <span class="collapse-arrow">▶</span>
+                </div>
+                <div id="bloggerBody" style="display:none;">
+                <div style="text-align:right;margin-bottom:8px;">
+                    <button class="save-info-btn" id="addBloggerBtn">+ 添加博主</button>
+                </div>
+                <div class="blogger-list" id="bloggerList"></div>
+                <div class="blogger-input-area" id="bloggerInputArea" style="display:none;">
+                    <div class="info-row">
+                        <div class="info-item" style="flex:2;">
+                            <label>博主名称</label>
+                            <input type="text" id="bloggerName" placeholder="输入小红书博主昵称">
+                        </div>
+                        <div class="info-item" style="flex:3;">
+                            <label>风格描述</label>
+                            <input type="text" id="bloggerStyle" placeholder="如：文案简短有力、多用emoji、列清单式">
+                        </div>
+                    </div>
+                    <div class="info-row">
+                        <div class="info-item" style="flex:1;">
+                            <label>代表作范文 <span class="hint">（粘贴2-3篇笔记原文，用分隔线 --- 分开）</span></label>
+                            <textarea id="bloggerSamples" rows="5" placeholder="粘贴博主的笔记文案原文，多篇用 --- 分隔&#10;&#10;例如：&#10;第一篇笔记标题和正文...&#10;---&#10;第二篇笔记标题和正文..."></textarea>
+                        </div>
+                    </div>
+                    <div class="blogger-input-actions">
+                        <button class="blogger-save-btn" id="bloggerSaveBtn">确认添加</button>
+                        <button class="blogger-cancel-btn" id="bloggerCancelBtn">取消</button>
+                    </div>
+                </div>
+                </div>
+            </div>
+
+            <div class="section">
+                <label class="section-title">补充提示词 <span class="hint">（可选，描述你想表达的重点）</span></label>
+                <textarea id="promptInput" rows="3" placeholder="例如：重点展示客厅的沙发和电视柜，风格很温馨，想强调性价比高..."></textarea>
+            </div>
+
+            <div class="section">
+                <label class="section-title">标题风格</label>
+                <div class="title-styles">
+                    <label class="radio-card">
+                        <input type="radio" name="titleStyle" value="excited" checked>
+                        <span class="radio-label">🔥 激动型</span>
+                        <span class="radio-desc">天花板！绝绝子！</span>
+                    </label>
+                    <label class="radio-card">
+                        <input type="radio" name="titleStyle" value="calm">
+                        <span class="radio-label">🍃 平和型</span>
+                        <span class="radio-desc">简约温馨，娓娓道来</span>
+                    </label>
+                    <label class="radio-card">
+                        <input type="radio" name="titleStyle" value="practical">
+                        <span class="radio-label">📋 实用型</span>
+                        <span class="radio-desc">清单干货，数据说话</span>
+                    </label>
+                </div>
+            </div>
+
+            <!-- API设置 -->
+            <div class="section api-section">
+                <div class="section-title-row">
+                    <label class="section-title">AI 生成设置</label>
+                    <button class="save-info-btn" id="saveApiKeyBtn">💾 保存Key</button>
+                </div>
+                <div class="info-row">
+                    <div class="info-item" style="flex:1;">
+                        <label>API 地址</label>
+                        <input type="text" id="apiBaseInput" placeholder="http://llmapi.bilibili.co">
+                    </div>
+                </div>
+                <div class="info-row">
+                    <div class="info-item" style="flex:1;">
+                        <label>模型名称</label>
+                        <input type="text" id="modelInput" placeholder="qwen3.5-plus">
+                    </div>
+                </div>
+                <div class="info-row">
+                    <div class="info-item" style="flex:1;">
+                        <label>API Key</label>
+                        <input type="password" id="apiKeyInput" placeholder="bsk-...">
+                    </div>
+                </div>
+                <p class="api-hint">Key 仅存在你本地浏览器中，不会上传到任何服务器。</p>
+            </div>
+
+            <button class="generate-btn" id="generateBtn">
+                <span class="btn-icon">✨</span>
+                AI 生成笔记
+            </button>
+            <button class="generate-btn generate-btn-local" id="generateLocalBtn">
+                <span class="btn-icon">📝</span>
+                模板生成（不调AI）
+            </button>
+        </div>
+
+        <!-- 右侧：预览区 -->
+        <div class="preview-panel">
+            <div class="panel-header">
+                <h2>预览效果</h2>
+                <div class="preview-actions">
+                    <button class="action-btn" id="saveNoteBtn" title="保存笔记">💾 保存笔记</button>
+                    <button class="action-btn" id="copyBtn" title="复制文案">📋 复制文案</button>
+                    <button class="action-btn" id="resetBtn" title="重置">🔄 重置</button>
+                </div>
+            </div>
+
+            <!-- 手机模拟框 -->
+            <div class="phone-frame">
+                <div class="phone-notch"></div>
+                <div class="phone-screen">
+                    <!-- 顶部状态栏 -->
+                    <div class="xhs-header">
+                        <span class="back-arrow">‹</span>
+                        <span class="xhs-logo">小红书</span>
+                        <span class="share-icon">⋯</span>
+                    </div>
+
+                    <!-- 图片轮播 -->
+                    <div class="xhs-carousel" id="carouselPreview">
+                        <div class="carousel-placeholder">
+                            <span>📷</span>
+                            <p>上传图片后预览</p>
+                        </div>
+                    </div>
+
+                    <!-- 笔记内容 -->
+                    <div class="xhs-content">
+                        <!-- 用户信息 -->
+                        <div class="xhs-user">
+                            <div class="avatar"></div>
+                            <div class="user-info">
+                                <span class="username">你的昵称</span>
+                                <span class="time">刚刚</span>
+                            </div>
+                            <button class="follow-btn">+ 关注</button>
+                        </div>
+
+                        <!-- 标题 -->
+                        <h2 class="xhs-title" id="previewTitle">笔记标题将在这里显示</h2>
+
+                        <!-- 正文 -->
+                        <div class="xhs-body" id="previewBody">
+                            <p class="placeholder-text">点击「生成笔记」按钮，AI将为你生成完整的小红书笔记内容...</p>
+                        </div>
+
+                        <!-- 标签 -->
+                        <div class="xhs-tags" id="previewTags"></div>
+
+                        <!-- 互动栏 -->
+                        <div class="xhs-actions">
+                            <div class="action-item">❤️ <span>点赞</span></div>
+                            <div class="action-item">⭐ <span>收藏</span></div>
+                            <div class="action-item">💬 <span>评论</span></div>
+                            <div class="action-item">↗️ <span>分享</span></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 生成的纯文本（方便复制） -->
+            <div class="text-output" id="textOutput" style="display:none;">
+                <div class="text-output-header">
+                    <h3>📄 纯文本内容</h3>
+                    <span class="edit-hint">可直接编辑，修改后实时同步预览</span>
+                </div>
+                <div class="text-content" id="textContent" contenteditable="true" spellcheck="false"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 笔记历史记录抽屉 -->
+    <div class="history-overlay" id="historyOverlay"></div>
+    <div class="history-drawer" id="historyDrawer">
+        <div class="drawer-header">
+            <h3>📚 笔记记录</h3>
+            <button class="drawer-close" id="drawerClose">×</button>
+        </div>
+        <div class="drawer-body" id="drawerBody">
+            <div class="empty-history">还没有保存的笔记</div>
+        </div>
+    </div>
+
+    <!-- 历史记录入口按钮 -->
+    <button class="history-fab" id="historyFab">📚 <span class="fab-count" id="fabCount" style="display:none;">0</span></button>
+
+    <!-- Toast提示 -->
+    <div class="toast" id="toast"></div>
+
+    <script src="script.js"></script>
+</body>
+</html>

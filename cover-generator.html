@@ -1,0 +1,385 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>小红书封面生成器</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Ma+Shan+Zheng&display=swap');
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            background: #f0f0f0;
+            display: flex;
+            justify-content: center;
+            align-items: flex-start;
+            min-height: 100vh;
+            padding: 40px;
+            font-family: 'Noto Sans SC', sans-serif;
+        }
+
+        .workspace {
+            display: flex;
+            gap: 40px;
+            align-items: flex-start;
+        }
+
+        /* 封面画布 - 3:4 比例，显示用小尺寸，导出用大尺寸 */
+        .cover {
+            width: 375px;
+            height: 500px;
+            background: #c8e67e;
+            border-radius: 8px;
+            display: flex;
+            flex-direction: column;
+            padding: 24px 20px;
+            position: relative;
+            flex-shrink: 0;
+            overflow: hidden;
+        }
+
+        .cover-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 24px;
+        }
+
+        .cover-header-left {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .sticky-title {
+            font-family: 'Georgia', 'Times New Roman', serif;
+            font-style: italic;
+            font-size: 22px;
+            font-weight: 700;
+            color: #2a3a1a;
+        }
+
+        .sticky-dot {
+            width: 14px;
+            height: 14px;
+            background: #2a4a2a;
+            border-radius: 50%;
+        }
+
+        .sticky-date {
+            font-family: 'Georgia', 'Times New Roman', serif;
+            font-size: 17px;
+            font-weight: 700;
+            color: #2a3a1a;
+            letter-spacing: 1px;
+        }
+
+        /* 白色便签卡 */
+        .note-card {
+            flex: 1;
+            background: #fff;
+            border-radius: 12px;
+            padding: 28px 24px;
+            position: relative;
+            display: flex;
+            flex-direction: column;
+            background-image: repeating-linear-gradient(
+                transparent,
+                transparent 47px,
+                #e8e8e8 47px,
+                #e8e8e8 48px
+            );
+            background-position: 0 36px;
+            box-shadow: 0 2px 12px rgba(0,0,0,0.06);
+        }
+
+        .note-emoji {
+            font-size: 28px;
+            margin-bottom: 16px;
+            line-height: 1;
+        }
+
+        .note-text {
+            font-family: 'Ma Shan Zheng', cursive, 'STKaiti', 'KaiTi', serif;
+            font-size: 32px;
+            line-height: 1.55;
+            color: #1a1a1a;
+            letter-spacing: 2px;
+            word-break: break-all;
+        }
+
+        .highlight {
+            background: #b8e986;
+            padding: 0 4px;
+            border-radius: 2px;
+        }
+
+        /* 控制面板 */
+        .controls {
+            background: #fff;
+            border-radius: 16px;
+            padding: 24px;
+            width: 360px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.06);
+        }
+
+        .controls h3 {
+            font-size: 16px;
+            margin-bottom: 16px;
+            color: #333;
+        }
+
+        .control-group {
+            margin-bottom: 16px;
+        }
+
+        .control-group label {
+            display: block;
+            font-size: 13px;
+            color: #666;
+            margin-bottom: 6px;
+        }
+
+        .control-group input,
+        .control-group textarea,
+        .control-group select {
+            width: 100%;
+            padding: 8px 12px;
+            border: 1.5px solid #e0e0e0;
+            border-radius: 8px;
+            font-size: 14px;
+            font-family: inherit;
+            outline: none;
+        }
+
+        .control-group textarea {
+            resize: vertical;
+            min-height: 120px;
+        }
+
+        .control-group input:focus,
+        .control-group textarea:focus {
+            border-color: #8bc34a;
+        }
+
+        .hint {
+            font-size: 11px;
+            color: #aaa;
+            margin-top: 4px;
+        }
+
+        .color-row {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+
+        .color-btn {
+            width: 36px;
+            height: 36px;
+            border-radius: 50%;
+            border: 3px solid transparent;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .color-btn:hover {
+            transform: scale(1.1);
+        }
+
+        .color-btn.active {
+            border-color: #333;
+        }
+
+        .save-btn {
+            width: 100%;
+            padding: 12px;
+            background: #8bc34a;
+            color: #fff;
+            border: none;
+            border-radius: 10px;
+            font-size: 15px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.2s;
+            margin-top: 8px;
+        }
+
+        .save-btn:hover {
+            background: #7cb342;
+        }
+
+        .watermark {
+            position: absolute;
+            bottom: 12px;
+            right: 16px;
+            font-size: 11px;
+            color: rgba(0,0,0,0.15);
+        }
+    </style>
+</head>
+<body>
+    <div class="workspace">
+        <div class="cover" id="cover">
+            <div class="cover-header">
+                <div class="cover-header-left">
+                    <span class="sticky-title">Sticky Notes</span>
+                    <span class="sticky-dot"></span>
+                </div>
+                <span class="sticky-date" id="coverDate">MAY 18 2026</span>
+            </div>
+            <div class="note-card">
+                <div class="note-emoji" id="coverEmoji">🥹</div>
+                <div class="note-text" id="coverText">全程看完<span class="highlight">《给阿嬷的情书》</span>没哭，但是<span class="highlight">出了影院</span>她突然就<span class="highlight">大哭</span>了...</div>
+            </div>
+            <div class="watermark"></div>
+        </div>
+
+        <div class="controls">
+            <h3>封面编辑器</h3>
+
+            <div class="control-group">
+                <label>正文内容</label>
+                <textarea id="textInput">全程看完《给阿嬷的情书》没哭，但是出了影院她突然就大哭了...</textarea>
+                <p class="hint">用 [] 包裹要高亮的文字，如：[高亮文字]</p>
+            </div>
+
+            <div class="control-group">
+                <label>表情</label>
+                <input type="text" id="emojiInput" value="🥹">
+                <div class="color-row" style="margin-top:6px;">
+                    <button class="color-btn emoji-btn" data-emoji="🥹" style="background:#fff;font-size:20px;line-height:36px;">🥹</button>
+                    <button class="color-btn emoji-btn" data-emoji="😊" style="background:#fff;font-size:20px;line-height:36px;">😊</button>
+                    <button class="color-btn emoji-btn" data-emoji="🥰" style="background:#fff;font-size:20px;line-height:36px;">🥰</button>
+                    <button class="color-btn emoji-btn" data-emoji="💕" style="background:#fff;font-size:20px;line-height:36px;">💕</button>
+                    <button class="color-btn emoji-btn" data-emoji="🏠" style="background:#fff;font-size:20px;line-height:36px;">🏠</button>
+                    <button class="color-btn emoji-btn" data-emoji="✨" style="background:#fff;font-size:20px;line-height:36px;">✨</button>
+                    <button class="color-btn emoji-btn" data-emoji="😆" style="background:#fff;font-size:20px;line-height:36px;">😆</button>
+                    <button class="color-btn emoji-btn" data-emoji="🎉" style="background:#fff;font-size:20px;line-height:36px;">🎉</button>
+                </div>
+            </div>
+
+            <div class="control-group">
+                <label>日期</label>
+                <input type="text" id="dateInput" value="MAY 18 2026">
+            </div>
+
+            <div class="control-group">
+                <label>字号</label>
+                <input type="range" id="fontSizeInput" min="22" max="44" value="32">
+            </div>
+
+            <div class="control-group">
+                <label>背景颜色</label>
+                <div class="color-row">
+                    <button class="color-btn active" style="background:#c8e67e;" data-color="#c8e67e"></button>
+                    <button class="color-btn" style="background:#f9d5e5;" data-color="#f9d5e5"></button>
+                    <button class="color-btn" style="background:#b5d8f7;" data-color="#b5d8f7"></button>
+                    <button class="color-btn" style="background:#ffeaa7;" data-color="#ffeaa7"></button>
+                    <button class="color-btn" style="background:#dfe6e9;" data-color="#dfe6e9"></button>
+                    <button class="color-btn" style="background:#ffc8a2;" data-color="#ffc8a2"></button>
+                </div>
+            </div>
+
+            <div class="control-group">
+                <label>高亮颜色</label>
+                <div class="color-row">
+                    <button class="color-btn hl-btn active" style="background:#b8e986;" data-hl="#b8e986"></button>
+                    <button class="color-btn hl-btn" style="background:#ffeb3b80;" data-hl="#ffeb3b80"></button>
+                    <button class="color-btn hl-btn" style="background:#f48fb180;" data-hl="#f48fb180"></button>
+                    <button class="color-btn hl-btn" style="background:#80deea80;" data-hl="#80deea80"></button>
+                </div>
+            </div>
+
+            <button class="save-btn" id="saveBtn">📥 下载封面图片</button>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
+    <script>
+        const textInput = document.getElementById('textInput');
+        const emojiInput = document.getElementById('emojiInput');
+        const dateInput = document.getElementById('dateInput');
+        const fontSizeInput = document.getElementById('fontSizeInput');
+        const coverText = document.getElementById('coverText');
+        const coverEmoji = document.getElementById('coverEmoji');
+        const coverDate = document.getElementById('coverDate');
+        const cover = document.getElementById('cover');
+
+        let currentHlColor = '#b8e986';
+
+        function renderText() {
+            const raw = textInput.value;
+            const html = raw
+                .replace(/\[([^\]]+)\]/g, '<span class="highlight">$1</span>')
+                .replace(/\n/g, '<br>');
+            coverText.innerHTML = html;
+            document.querySelectorAll('.highlight').forEach(el => {
+                el.style.background = currentHlColor;
+            });
+        }
+
+        textInput.addEventListener('input', renderText);
+
+        emojiInput.addEventListener('input', () => {
+            coverEmoji.textContent = emojiInput.value;
+        });
+
+        dateInput.addEventListener('input', () => {
+            coverDate.textContent = dateInput.value;
+        });
+
+        fontSizeInput.addEventListener('input', () => {
+            coverText.style.fontSize = fontSizeInput.value + 'px';
+        });
+
+        document.querySelectorAll('.color-btn:not(.hl-btn)').forEach(btn => {
+            btn.addEventListener('click', () => {
+                document.querySelectorAll('.color-btn:not(.hl-btn)').forEach(b => b.classList.remove('active'));
+                btn.classList.add('active');
+                cover.style.background = btn.dataset.color;
+            });
+        });
+
+        document.querySelectorAll('.hl-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                document.querySelectorAll('.hl-btn').forEach(b => b.classList.remove('active'));
+                btn.classList.add('active');
+                currentHlColor = btn.dataset.hl;
+                renderText();
+            });
+        });
+
+        document.querySelectorAll('.emoji-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                emojiInput.value = btn.dataset.emoji;
+                coverEmoji.textContent = btn.dataset.emoji;
+            });
+        });
+
+        // 初始化：把默认文本转为带高亮的格式
+        textInput.value = '全程看完[《给阿嬷的情书》]没哭，但是[出了影院]她突然就[大哭]了...';
+        renderText();
+
+        // 下载功能：2倍分辨率导出
+        document.getElementById('saveBtn').addEventListener('click', () => {
+            const btn = document.getElementById('saveBtn');
+            btn.textContent = '⏳ 生成中...';
+            btn.disabled = true;
+            html2canvas(cover, { scale: 2, useCORS: true, backgroundColor: null }).then(canvas => {
+                const link = document.createElement('a');
+                link.download = 'xhs-cover.png';
+                link.href = canvas.toDataURL('image/png');
+                link.click();
+                btn.textContent = '📥 下载封面图片';
+                btn.disabled = false;
+            }).catch(() => {
+                btn.textContent = '📥 下载封面图片';
+                btn.disabled = false;
+                alert('导出失败，请用截图代替');
+            });
+        });
+    </script>
+</body>
+</html>
